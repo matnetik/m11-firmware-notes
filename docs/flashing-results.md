@@ -53,6 +53,7 @@ So a corrupt payload should be refused before anything is written. The remaining
 
 ### Other things in the update code
 
+- The main firmware is kept as two copies (A/B), and the service menu has a **"DEBUG Firmware Fallback"** item that switches back to the previous copy — only usable if the camera still boots. Details in `updater-internals.md`.
 - A debug/service `repair` command reinstalls from an internal firmware copy. Users can't trigger it, so don't count on it as a recovery path.
 - A `CustomFW` flag file is read from the card (`Bundle: Type(%s), Version(0x%04X)`). Its purpose isn't known yet.
 
@@ -65,7 +66,7 @@ R2Y holds 315 entries across 18 parameter IDs. Several entries can **share one d
 | `0x06` contrast gain curve | 7 (−3…+3) | 1024 × u16 | **separate per step** | Luma gain, 4096 = 1.0 |
 | `0x2a` saturation | 8 (−3…+3, 10 = B&W) | 22 × i16 | **separate per step** | Fields 4/5 equal chroma gains (588/588 at step 0). Field 6 is about 0.86 × that. Fields 7–10 are constant (`26, 0, -4, -20`). Fields 11–13 vary by step (e.g. `100, 771, 922`). Fields 16–18 = toning enable/Cb/Cr. |
 | `0x05` contrast mode | 7 | 29 × u16 | **one shared block**, so it's global | Luma weights `77/149/29`, a 4096 gain, six `4095` limits |
-| `0x0d` CC0 color matrix | 4 ISO bands | 3×3 @512 + extras | separate | |
+| `0x0d` color matrix (CC1) | 4 ISO bands | 3×3 @512 + extras | separate | |
 | `0x14` gamma | 1 | 256 × u16 | | |
 | `0x18` RGB→YCbCr | 1 | BT.601 ×256 | | |
 | `0x03`, `0x0e`, `0x0f`, `0x19`, `0x29`, `0x04` | 1 each | | | Not decoded yet. `0x29` ends in `360, 668, 976`, possibly hue-related. |

@@ -23,8 +23,10 @@ This repo is the **findings and the tools**, not flashable firmware. See scope b
 - **Prefer the low-risk path.** Partial `IMGP` updates (`m11imgp.py`) touch only an image
   parameter block, never the RTOS or bootloader, so a bad value gives wrong colours, not a dead
   camera — and you can always reinstall Leica's exact stock image (`docs/partial-updates.md`).
-  Only a full modified `CUST` flash rewrites the RTOS, which is the one with real brick risk, and
-  the M11 has **no independent recovery updater** if that ever fails (`docs/updater-internals.md`).
+  Only a full modified `CUST` flash rewrites the RTOS, which is the one with real brick risk. The
+  firmware is kept as two copies (A/B), so an interrupted write most likely leaves the old one
+  active, but there is **no automatic rollback** and **no independent recovery updater** if a build
+  stops the camera booting (`docs/updater-internals.md`).
 - You already have the firmware if you're working on this — Leica publishes it, and tools
   like REA read it directly. What's shareable and useful is the **method**: where the tables
   live, how the container and hash chain work. That's what this is.
@@ -53,7 +55,6 @@ All take **your own** stock `.FW`, downloaded from Leica, as input. None is incl
 | `m11fw.py` | Decompress a `.FW` payload to the raw image, and re-compress. |
 | `m11build.py` | Edit the color tables and **rebuild a valid image**: repairs the inner MD5 manifest and the outer package MD5, and bumps the build counter so the updater accepts it. Its compressor stays inside Leica's own stream limits (64 KB window, no overlapping copies). Versions before 2026-11-17 did not, so don't use builds from them. |
 | `m11imgp.py` | Build a **partial `IMGP` update**: carry a single `img/data/*.bin` parameter block (e.g. `r2y.bin`) in a tiny file that installs in seconds, no version bump, no RTOS rewrite. `list` / `extract` / `build` / `verify`. The low-risk way to iterate on colour. |
-| `rebuild_original.py` | Round-trip check: decompress → recompress → confirm byte-identical against the stock payload. |
 
 ---
 
@@ -83,11 +84,21 @@ All take **your own** stock `.FW`, downloaded from Leica, as input. None is incl
   and `docs/partial-updates.md`.
 - The updater has been read and emulated from inside the RTOS (`docs/updater-internals.md`); the
   R2Y saturation fields were mapped by measured IMGP probes (`docs/color-pipeline.md`).
-- Still open: the lens `.shb` shading-grid layout, `ltm.bin` (local-contrast / bloom) behaviour,
-  and whether any install-time check exists beyond the MD5s.
+- The lens `.shb` shading files are decoded (four Bayer planes of 39 × 26 gains per aperture band;
+  see `docs/updater-internals.md`). Still open: whether lens shading also affects the DNG,
+  `ltm.bin` (local-contrast / bloom) behaviour, and whether any install-time check exists beyond
+  the MD5s.
 
 Contributions and corrections welcome, especially from anyone decompiling the pipeline in
 REA or measuring the JPEG engine against the DNG.
+
+## Credits
+
+Thanks to **polygonfuture** for independent M11-P research shared with us in Nov 2026. It corrected
+several points here: the A/B firmware copies and the Firmware Fallback item, the roles of image
+components #84/#87/#88, the `.shb` layout, the `R2Y_CC0_CM.bin` identification and matrix naming, the
+film-style key arithmetic, and the `img/calib/*` warning. Each is marked ¹ where it appears, and
+the A/B mechanism was re-checked in the M11 2.6.4 firmware before being written up.
 
 ## License
 

@@ -12,15 +12,27 @@ The decompressed image is a packed set of 89 files (`firmware-hash-chain.md`). T
 | 0–65 | lens shading `.shb` | per-lens correction, selected by the 6-bit lens code |
 | 68–76 | `img/data/*.bin` | the ISP parameter blocks (IMGP-updatable; see `partial-updates.md`) |
 | 80 | **bootloader** | ~36 KB ARM stub; a Socionext *Stubby* loader (its strings include `[stubby]`, `(No security)`). No SD or update logic. |
-| 84 | Linux kernel | loaded by Stubby |
+| 84 | Linux boot | Stubby stage + Linux kernel + device tree. Linux runs on one core of the same SoC. |
 | 86 | **main RTOS** | ~30 MB; contains the whole `HSK FW UPD` updater. The SoC is a Socionext Milbeaut (device-tree name SC2000-class; camera codename "Ludwig"). |
-| 88 | romfs | UI assets |
+| 87 | **boot/power controller** | Cortex-M0 image (`CM0_BL0`): the first code to run at power-on. It brings up memory, picks the active boot partition and loads #80. ¹ |
+| 88 | romfs | the Linux **initramfs** (root filesystem for the Linux side), not UI assets. ¹ |
 
-**There is no independent recovery updater.** The updater runs inside the main RTOS (#86). The
-bootloader can't read a card. The debug menu's "Firmware Fallback" / "Firmware Repair" entries also
-call RTOS storage code. So a `CUST` flash that corrupts the RTOS and stops it booting has no
-user-reachable way back — which is exactly why `partial-updates.md` prefers IMGP edits (they never
-touch the RTOS) and why you keep a stock downgrade file on a card.
+**There is no independent recovery updater, but the main firmware is stored twice (A/B).** ¹
+The updater runs inside the main RTOS (#86), and the bootloader can't read a card. But the update
+does not overwrite the running copy: the writer (`str_if_write_fw_component`, `0x412f85e8` in M11
+2.6.4) puts the RTOS, Linux and initramfs into eMMC partition 4 or 3, chosen by the current active
+signature (`APP1` = `0x41505031` / `APP2` = `0x41505032`, both built in that function), and only
+then does `change_active_fw_partition` (`0x4130bc54`) flip the signature to the new copy.
+
+What that means:
+- A power loss mid-write **most likely** leaves the previous firmware active. This is read from the
+  code, not tested — and should not be tested.
+- The service-menu item **"DEBUG Firmware Fallback"** (`str_if_switch_active_fw_partition`) switches
+  back to the previous copy in one step — **but only if the camera still boots** far enough to reach
+  that menu.
+- There is **no automatic rollback**: a build that installs fine but crashes at start-up stays active.
+  That's why `partial-updates.md` prefers IMGP edits (they never touch the RTOS) and why you keep a
+  stock downgrade file on a card.
 
 ## Loading #86 for analysis
 
@@ -61,6 +73,12 @@ then confirmed on the camera — recommended practice before any flash.
 ## Still open
 
 - Whether the install-time path verifies anything beyond these MD5s (none was found; not proven).
-- The lens `.shb` shading-grid layout (header `[256, 78, 52, 8192, …]`, values centred on 8192) and
-  whether lens correction also affects the DNG.
+- Whether lens shading correction also affects the DNG. (The `.shb` layout itself is now decoded:
+  four Bayer planes of 39 × 26 gains in Q13 — 8192 = 1.0 — one block per estimated-aperture band;
+  the zeros at the edges are padding, not data. ¹)
 - `ltm.bin` behaviour (local-contrast / possible highlight-bloom lever) — under test.
+
+---
+¹ Thanks to **polygonfuture**, whose independent M11-P research (shared with us, Nov 2026) pointed to
+the A/B partition scheme, the role of #87/#88 and the `.shb` layout. The A/B mechanism and the
+`APP1`/`APP2` constants were re-checked in the M11 2.6.4 RTOS before writing this.

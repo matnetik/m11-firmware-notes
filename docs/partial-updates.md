@@ -36,6 +36,10 @@ The editable parameter blocks (from `m11imgp.py list`):
 | `img/data/cnr.bin` | 22756 | chroma noise reduction |
 | `img/data/sro.bin`, `ela.bin`, `b2b.bin`, `default_sdm.bin` | — | other pipeline stages |
 
+**Never point an IMGP file at `img/calib/*`.** Those names (`prnu`, `fpn`, `sdc`, `sdm`, …) are this
+camera's own factory sensor calibration. They are not in Leica's update images, so there is no copy to
+restore them from. Stick to the `img/data/*.bin` blocks above. ¹
+
 **Why this matters:** a bad value in one of these gives wrong colours, not a camera that fails to
 boot — the RTOS and bootloader are untouched — and the update **does not consume a bundle version**,
 so you can iterate as many times as you like. On the test camera, an `r2y.bin` IMGP file was offered
@@ -75,3 +79,7 @@ compares it. IMGP files don't change the version at all, so most day-to-day work
 Before flashing anything, build the stock-downgrade file above and keep it on a card. As long as the
 camera still boots, you can always return to Leica's firmware with it. A full modified `CUST` flash is
 the only kind that rewrites the RTOS; if one of those fails mid-write, see the risk note in the README.
+
+---
+¹ The `img/calib/*` warning follows **polygonfuture**'s component map of the M11-P image (shared with us,
+Nov 2026).
